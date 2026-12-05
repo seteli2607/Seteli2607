@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Что надеть — Томск</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    font-family: -apple-system, "SF Pro", sans-serif;
+    color: #3d3a5c;
+    min-height: 100%;
+  }
+  body {
+    background: #aebdf2 url("fox.png") no-repeat center top;
+    background-size: cover;
+    min-height: 100vh;
+    display: flex; flex-direction: column;
+    padding: 16px;
+  }
+  .weather { text-align: center; margin-top: 8px; }
+  .city { font-size: 20px; font-weight: 600; }
+  .temp { font-size: 72px; font-weight: 700; line-height: 1.1;
+          text-shadow: 0 1px 6px rgba(255,255,255,0.6); }
+  .desc { font-size: 17px; }
+  .small { font-size: 14px; opacity: 0.9; margin-top: 4px; }
+  .panel {
+    margin-top: auto;
+    background: rgba(255,255,255,0.88);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    border-radius: 20px;
+    padding: 16px 18px;
+    box-shadow: 0 4px 20px rgba(61,58,92,0.18);
+  }
+  .panel h2 { margin: 0 0 8px; font-size: 16px; color: #8a4530; }
+  .panel ul { margin: 0; padding-left: 20px; }
+  .panel li { margin-bottom: 7px; font-size: 14px; line-height: 1.4; }
+  .spin { text-align: center; padding: 30px; }
+</style>
+</head>
+<body>
+
+<div class="weather">
+  <div class="city">Томск</div>
+  <div class="temp" id="temp">…</div>
+  <div class="desc" id="desc">Загружаю погоду…</div>
+  <div class="small" id="wind"></div>
+  <div class="small" id="diff"></div>
+</div>
+
+<div class="panel">
+  <h2>👗 Что надеть</h2>
+  <ul id="advice"><li>Собираю советы…</li></ul>
+</div>
+
+<script>
+const LAT = 56.4977, LON = 84.9737; // Томск
+const URL = `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}` +
+  `&current=temperature_2m,weather_code,wind_speed_10m` +
+  `&hourly=temperature_2m,weather_code&timezone=auto&forecast_days=1`;
+
+function describe(code) {
+  const m = {
+    0: ["☀️", "Ясно"], 1: ["🌤️", "В основном ясно"], 2: ["⛅️", "Переменная облачность"],
+    3: ["☁️", "Облачно"], 45: ["🌫️", "Туман"], 48: ["🌫️", "Изморозь"],
+    51: ["🌦️", "Морось"], 53: ["🌦️", "Морось"], 55: ["🌦️", "Сильная морось"],
+    61: ["🌧️", "Дождь"], 63: ["🌧️", "Дождь"], 65: ["🌧️", "Сильный дождь"],
+    66: ["🌧️", "Ледяной дождь"], 67: ["🌧️", "Ледяной дождь"],
+    71: ["🌨️", "Небольшой снег"], 73: ["🌨️", "Снег"], 75: ["❄️", "Сильный снег"],
+    77: ["🌨️", "Снежные зёрна"],
+    80: ["🌦️", "Ливень"], 81: ["🌦️", "Ливень"], 82: ["⛈️", "Сильный ливень"],
+    85: ["🌨️", "Снежный ливень"], 86: ["🌨️", "Сильный снежный ливень"],
+    95: ["⛈️", "Гроза"], 96: ["⛈️", "Гроза с градом"], 99: ["⛈️", "Гроза с градом"]
+  };
+  return m[code] || ["🌡️", "Погода"];
+}
+
+function advice(t, wind, code) {
+  const list = [];
+  const rainy = [51,53,55,61,63,65,66,67,80,81,82].includes(code);
+  const snowy = [71,73,75,77,85,86].includes(code);
+
+  if (t >= 20) list.push("Лёгкое платье, футболка или топ, юбка или шорты, сандалии.");
+  else if (t >= 14) list.push("Лонгслив или блузка, джинсы, кроссовки. Сверху кардиган или тонкая куртка.");
+  else if (t >= 7) list.push("Свитер или худи, джинсы, демисезонная куртка, кроссовки или ботинки.");
+  else if (t >= 0) list.push("Тёплый свитер, демисезонная или утеплённая куртка, ботинки.");
+  else list.push("Зимний пуховик, тёплый свитер, плотные колготки, зимние ботинки.");
+
+  if (t < 7) list.push("Шапка и шарф — не забудь!");
+  if (t < 0) list.push("Перчатки и тёплые носки обязательно.");
+  if (wind >= 8) list.push("Ветер " + Math.round(wind) + " м/с — капюшон и ветрозащита пригодятся.");
+  if (rainy) list.push("Возьми зонт или надень водостойкую одежду.");
+  if (snowy) list.push("Снег — обувь с нескользящей подошвой.");
+  return list;
+}
+
+fetch(URL)
+  .then(r => r.json())
+  .then(d => {
+    const now = d.current;
+    const [icon, text] = describe(now.weather_code);
+    const t = Math.round(now.temperature_2m);
+
+    document.getElementById("temp").textContent = t + "°";
+    document.getElementById("desc").textContent = icon + " " + text;
+    document.getElementById("wind").textContent =
+      "Ветер " + Math.round(now.wind_speed_10m) + " м/с";
+
+    const times = d.hourly.time, temps = d.hourly.temperature_2m;
+    const nowTemp = now.temperature_2m;
+    const tempAt = h => {
+      for (let i = 0; i < times.length; i++)
+        if (parseInt(times[i].slice(11, 13)) === h) return temps[i];
+      return nowTemp;
+    };
+    const morning = tempAt(9), evening = tempAt(19);
+    const diff = Math.round(evening - morning);
+
+    let diffLine = "Утром около " + Math.round(morning) + "°, вечером около " + Math.round(evening) + "°";
+    if (diff <= -2) diffLine += " — к вечеру похолодает на " + Math.abs(diff) + "°, возьми что-то потеплее.";
+    else if (diff >= 2) diffLine += " — к вечеру потеплеет на " + diff + "°, днём можно легко одеться.";
+    else diffLine += " — погода весь день стабильная.";
+    document.getElementById("diff").textContent = diffLine;
+
+    document.getElementById("advice").innerHTML =
+      advice(t, now.wind_speed_10m, now.weather_code)
+        .map(s => "<li>" + s + "</li>").join("");
+  })
+  .catch(() => {
+    document.getElementById("desc").textContent =
+      "😢 Не удалось загрузить погоду. Проверь интернет и обнови страницу.";
+  });
+</script>
+</body>
+</html>
